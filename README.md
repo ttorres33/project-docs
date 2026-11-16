@@ -9,8 +9,11 @@ A Claude Code plugin for maintaining project documentation:
 
 ## Installation
 
-```bash
-claude plugins add teresa-torres-plugins/project-docs
+In Claude Code, run:
+
+```
+/plugin marketplace add https://github.com/ttorres33/teresa-torres-plugins.git
+/plugin install project-docs@teresa-torres-plugins
 ```
 
 ## Commands
