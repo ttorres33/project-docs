@@ -2,7 +2,6 @@
 name: convert-flat-process-notes-to-dir
 description: Converts a legacy flat process-notes.md file into the per-entry process-notes/ folder format. Use when the process-notes skill refuses to write because it detects the old format, or when the user explicitly requests /project-docs:convert-flat-process-notes-to-dir.
 allowed-tools: Read, Glob, Grep, Bash
-user-invocable: true
 ---
 
 # Convert Flat Process Notes to Folder

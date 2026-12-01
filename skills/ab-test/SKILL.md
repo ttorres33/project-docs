@@ -1,7 +1,8 @@
 ---
 name: ab-test
 description: Documents A/B tests with variants, hypothesis, measurement plan, and conclusions. Use when the user mentions running an A/B test, comparing two variants, or wanting to measure/test something systematically.
-allowed-tools: Read, Edit, Write, Glob, AskUserQuestion
+allowed-tools: Read, Edit, Write, Glob
+argument-hint: "<test-name> [file-path]"
 ---
 
 # A/B Test Documentation Skill
@@ -21,15 +22,20 @@ Invoke this skill when any of these conditions occur:
 ## How to Document an A/B Test
 
 ### Arguments
+
+Typed after the command: $ARGUMENTS
+
 - `test-name` (required): Name of the A/B test (used as document title and default filename)
 - `file-path` (optional): Where to save the document. Defaults to `./{test-name}.md` in current working directory
+
+The test name is everything typed, except a last word that ends in `.md` or starts with `/`, `./` or `~/`, which is the file path. Test names can contain spaces and slashes (for example "pricing page A/B"), so don't split the typed text into separate words. If nothing was typed, for example when this skill started because the user mentioned an A/B test, ask for the test name first.
 
 ### Workflow
 
 1. **Determine file path:**
    - If file path provided, use it
    - Otherwise, create `./{test-name}.md` in current working directory
-   - Sanitize test name for filename (lowercase, replace spaces with hyphens)
+   - Sanitize test name for filename (lowercase, replace spaces and slashes with hyphens)
 
 2. **Check if file exists:**
    - If file exists, read current content and present to user

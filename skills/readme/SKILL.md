@@ -1,6 +1,6 @@
 ---
 name: readme
-description: Keeps project README.md up-to-date with current state of the project. Use when structural changes occur, behavior changes, setup/config changes, feature additions/removals, or when user explicitly requests /readme command.
+description: Keeps project README.md up-to-date with current state of the project. Use when structural changes occur, behavior changes, setup/config changes, feature additions/removals, or when the user explicitly requests /project-docs:readme.
 allowed-tools: Read, Edit, Write, Glob, Grep
 ---
 
@@ -10,10 +10,11 @@ allowed-tools: Read, Edit, Write, Glob, Grep
 Keep the project `README.md` up-to-date with what the project is and how to use it. The README is the entry point for users and contributors - it answers "What is this and how do I use it?"
 
 **Key distinction:**
-- **README.md** = "What is this and how do I use it" (setup, deploy, test)
+- **README.md** = "What is this and how do I use it" (setup, configure, deploy)
 - **ARCHITECTURE.md** = "How is this designed and why" (design, patterns, conventions)
+- **test.md** = "How is this tested" (the layers of tests, how to run each, who runs which)
 
-README should reflect how the project works RIGHT NOW - its current status, structure, and usage. Link to ARCHITECTURE.md for design details.
+README should reflect how the project works RIGHT NOW - its current status and usage. Link to ARCHITECTURE.md for design details.
 
 ## When to Update
 
@@ -23,7 +24,7 @@ Update `README.md` when any of these meaningful changes occur:
 2. **Behavior changes** - Changed how something works, modified APIs/interfaces, updated workflows
 3. **Setup/config changes** - New dependencies, environment variables, build process changes, installation steps
 4. **Feature additions/removals** - New capabilities added or features removed
-5. **Explicit user request** - When user invokes `/readme` command
+5. **Explicit user request** - When the user invokes `/project-docs:readme`
 
 ## How to Update
 
@@ -52,10 +53,6 @@ Use this general structure, adapting sections as appropriate for the project:
 
 [Minimal steps to get up and running - installation and basic usage]
 
-## Project Structure
-
-[File tree showing key directories and their purpose]
-
 ## Installation
 
 [Detailed installation steps, prerequisites, dependencies]
@@ -77,13 +74,14 @@ Use this general structure, adapting sections as appropriate for the project:
 ## Development
 
 [How to set up development environment]
-[How to run tests - unit tests, integration tests]
-[Development workflows - prompt testing, local testing, etc.]
+[Tests: a link to test.md, with no test commands. Only when the project has no test.md, how to run the tests]
+[Development workflows - trying prompts, running locally, etc.]
 [Link to contributing guide if exists: See [CONTRIBUTING.md](CONTRIBUTING.md)]
 
 ## Documentation
 
 - [Architecture & Design](ARCHITECTURE.md) - How the system is designed and why
+- [Tests](test.md) - How the project is tested (when it has a test.md)
 - [Additional docs as needed]
 
 ## License
@@ -99,23 +97,7 @@ Use this general structure, adapting sections as appropriate for the project:
 - Use bullet points for lists
 - Link to ARCHITECTURE.md for design details
 - Link to docs/ folder for deep dives on specific topics
-
-### Project Structure Section
-- Show the file tree with key directories
-- Brief description of what each directory contains
-- Example:
-  ```markdown
-  ## Project Structure
-
-  ```
-  project/
-  ├── lambdas/           # Lambda function handlers
-  ├── step-functions/    # Step Function definitions
-  ├── prompts/           # LLM prompt templates
-  ├── tests/             # Unit and integration tests
-  └── template.yaml      # SAM template
-  ```
-  ```
+- Keep design and implementation details out of the README. When the README holds them, move them to ARCHITECTURE.md (with `/project-docs:architecture`) and link to it.
 
 ### Configuration Section
 - List SSM parameters required
@@ -154,22 +136,20 @@ Use this general structure, adapting sections as appropriate for the project:
   ```
 
 ### Development Section
-- How to run tests
 - Key development workflows
+- Tests: when the project has a test.md, link to it and give no test commands. test.md is the one place for them, so they can't disagree. When the project has no test.md, say briefly how to run the tests.
+- To find test.md, search the repo for `test.md` and `TEST.md`, skipping `node_modules`, `.aws-sam`, `.venv` and `.git`. It may be in `docs/` or in a stack's folder; link to its real path, and to each one when there's one per stack.
+- When updating a Development section that lists test commands and the project has a test.md, replace the commands with the link. A command test.md doesn't have stays in the README, and your report says so, so it can be moved into test.md.
 - Example:
   ```markdown
   ## Development
 
   ```bash
-  # Run unit tests
-  npm test
-
-  # Test prompts locally
+  # Try a prompt locally
   ./test-prompt.sh prompt-name
-
-  # Run integration tests
-  npm run test:integration
   ```
+
+  For the tests and how to run them, see [test.md](test.md).
   ```
 
 ## Update Strategies
@@ -284,18 +264,6 @@ Serverless API for coaching users through the Business Fundamentals Canvas.
 ./sync-prompts.sh
 \`\`\`
 
-## Project Structure
-
-\`\`\`
-project/
-├── lambdas/           # Lambda function handlers
-├── step-functions/    # Step Function state machines
-├── prompts/           # LLM prompt templates
-├── dashboard/         # React dashboard
-├── tests/             # Unit and integration tests
-└── template.yaml      # SAM infrastructure
-\`\`\`
-
 ## Dependencies
 
 - Imports `shared-infrastructure` stack for VPC and common resources
@@ -327,19 +295,16 @@ project/
 ## Development
 
 \`\`\`bash
-# Run unit tests
-npm test
-
-# Test a prompt locally
+# Try a prompt locally
 ./test-prompt.sh coaching-prompt
-
-# Run canvas extraction test
-./test-extraction.sh sample.pdf
 \`\`\`
+
+For the tests and how to run them, see [test.md](test.md).
 
 ## Documentation
 
 - [Architecture & Design](ARCHITECTURE.md) - System design, data model, patterns
+- [Tests](test.md) - The layers of tests and how to run each
 - [Prompt Guide](docs/prompts.md) - How to write and test prompts
 
 ## License
@@ -359,12 +324,11 @@ Proprietary
 - **What and how to use** - What the project is and how to use it
 - **Current status** - What's working, what's ready
 - **Getting started** - How to install, deploy, configure
-- **Project structure** - File tree overview
-- **Development workflows** - How to test, how to develop
+- **Development workflows** - How to develop; for tests, a link to test.md
 - **No design details** - Link to ARCHITECTURE.md for that
 
 ### Use ARCHITECTURE.md For:
-- **How it's designed** - System flow, data model, infrastructure
+- **How it's designed** - System flow, data model, infrastructure, file layout
 - **Why it's designed that way** - Design decisions, trade-offs
 - **Patterns to follow** - Conventions for adding new code
 - **Technical specs** - API contracts, data schemas, workflows
@@ -380,7 +344,6 @@ Proprietary
 
 **Update README if:**
 - Deployment or setup steps changed
-- Project structure changed
 - New configuration options
 - Development workflow changed
 - Status of features changed
@@ -391,6 +354,7 @@ Proprietary
 - New patterns established
 - API contracts changed
 - Design decisions made
+- Folders or files reorganized
 
 **Update Process-Notes if:**
 - Made a decision worth remembering

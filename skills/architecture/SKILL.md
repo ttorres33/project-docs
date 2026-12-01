@@ -1,6 +1,6 @@
 ---
 name: architecture
-description: Keeps project ARCHITECTURE.md up-to-date with system design, patterns, and conventions. Use when infrastructure changes, new patterns are established, data models change, or when user explicitly requests /architecture command.
+description: Keeps project ARCHITECTURE.md up-to-date with system design, patterns, and conventions. Use when infrastructure changes, new patterns are established, data models change, or when the user explicitly requests /project-docs:architecture.
 allowed-tools: Read, Edit, Write, Glob, Grep
 ---
 
@@ -10,8 +10,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep
 Keep the project `ARCHITECTURE.md` up-to-date with how the system is designed and why. Unlike `README.md` which explains how to use the project, ARCHITECTURE.md explains how the system works internally, the design decisions behind it, and the patterns to follow when adding new code.
 
 **Key distinction:**
-- **README.md** = "What is this and how do I use it" (setup, deploy, test)
+- **README.md** = "What is this and how do I use it" (setup, configure, deploy)
 - **ARCHITECTURE.md** = "How is this designed and why" (design, patterns, conventions)
+- **test.md** = "How is this tested" (the layers of tests, how to run each, who runs which)
 
 ## When to Update
 
@@ -23,7 +24,7 @@ Update `ARCHITECTURE.md` when any of these occur:
 4. **Workflow changes** - New Step Functions, modified state machines, changed orchestration
 5. **New patterns established** - When you solve a problem in a way that should be replicated
 6. **Convention changes** - Updated naming conventions, file organization, code structure patterns
-7. **Explicit user request** - When user invokes `/architecture` command
+7. **Explicit user request** - When the user invokes `/project-docs:architecture`
 
 ## How to Update
 
@@ -125,11 +126,14 @@ Use this structure, adapting sections as appropriate for the project:
 - [Convention 2]: Example
 
 ### File Organization
+[A tree of the key folders and files, with one line each on what they hold]
 ```
 project/
-├── folder1/     # Description
-├── folder2/     # Description
-└── folder3/     # Description
+├── lambdas/           # Lambda function handlers
+├── step-functions/    # Step Function definitions
+├── prompts/           # LLM prompt templates
+├── tests/             # Unit and integration tests
+└── template.yaml      # SAM template
 ```
 ```
 
@@ -210,3 +214,5 @@ DO update for:
 - Always update `ARCHITECTURE.md` in the project root
 - If ARCHITECTURE.md doesn't exist, create it using the standard structure
 - Keep detailed pattern docs in `docs/` folder and link from ARCHITECTURE.md if needed
+
+If the README already describes the design, patterns or implementation details, that's a reason to write ARCHITECTURE.md, not to skip it. Move those details into ARCHITECTURE.md and leave the README a short overview that links to it. The README is for what the project is and how to use it.

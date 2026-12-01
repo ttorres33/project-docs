@@ -1,8 +1,13 @@
 ---
 name: process-notes
 description: Maintains comprehensive project history in a process-notes/ folder that documents work process, decisions, dead ends, and progress. Each entry is a separate file named by timestamp + slug. Use when context window fills up (approaching 60% of token budget), when making key decisions or reaching milestones, or when the user explicitly requests /project-docs:process-notes.
-allowed-tools: Read, Write, Glob, Grep, Bash
-user-invocable: true
+allowed-tools:
+  - Read
+  - Write
+  - Glob
+  - Grep
+  - Bash(mkdir process-notes)
+  - Bash(python3 */skills/process-notes/scripts/tidy.py *)
 ---
 
 # Process Notes Documentation Skill

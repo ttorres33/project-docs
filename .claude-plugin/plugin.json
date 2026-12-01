@@ -1,7 +1,7 @@
 {
   "name": "project-docs",
-  "version": "0.7.0",
-  "description": "Maintains project documentation: README.md (what/how to use), ARCHITECTURE.md (design/patterns), process-notes/ (per-entry work history), and A/B test docs",
+  "version": "0.8.0",
+  "description": "Maintains project documentation: README.md (what/how to use), ARCHITECTURE.md (design/patterns), test.md (how the tests work and run), process-notes/ (per-entry work history), a backlog/ folder (work to come back to), and A/B test docs, plus a plan reviewer and a code reviewer",
   "author": {
     "name": "Teresa Torres",
     "email": "contact@producttalk.org"
@@ -16,7 +16,16 @@
     "project-history",
     "context-management",
     "ab-test",
-    "experiments"
+    "experiments",
+    "backlog",
+    "testing"
   ],
+  "userConfig": {
+    "projects_folder": {
+      "type": "directory",
+      "title": "Projects folder",
+      "description": "The folder that holds your projects, for example ~/Code. /project-docs:backlog-scan lists the backlog items of every project inside it."
+    }
+  },
   "license": "MIT"
 }
