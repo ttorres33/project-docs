@@ -1,12 +1,12 @@
 ---
 name: backlog-scan
-description: Lists the backlog items of every project under the projects folder set in the plugin's settings, nested repos included, by file name and grouped by project. Use when asked what's on the backlogs or for an overview of open work across projects. Pass a file path to also save the list there.
+description: Lists the backlog items of every project under the projects folder set in the plugin's settings, nested repos included, grouped by whose turn each item is (waiting for the person, in progress, or ready for Claude to pick up) and then by project. Use when asked what's on the backlogs, what's waiting for the person, or for an overview of open work across projects. Pass a file path to also save the list there.
 argument-hint: "[output-file]"
 ---
 
 # Backlog scan
 
-List the backlog items of every project under the projects folder, by file name. Each item is a file named `YYYY-MM-DD-slug.md` in a project's `backlog/` folder, so the names alone say what each item is and how long it has waited. Don't open the files.
+List the backlog items of every project under the projects folder, grouped by whose turn each one is. Each item is a file named `YYYY-MM-DD-slug.md` in a project's `backlog/` folder, so the name says what the item is and how long it has waited, and a few lines at its top say its status, who asked for it and which session is working on it. Read only those lines; don't open the files.
 
 ## The folder to scan
 
@@ -20,19 +20,44 @@ If that's empty, or is placeholder text rather than a folder path (it may show t
 
 ## Find the items
 
-Run this one command, with the folder written out in full (in quotes if it contains a space):
+Run these two commands, with the folder written out in full (in quotes if it contains a space). They can go in one shell call.
+
+The items:
 
 ```
 find <folder> \( -name node_modules -o -name .git -o -name .aws-sam -o -name .venv -o -name .claude \) -prune -o -type f -path '*/backlog/*' -name '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*.md' -print
 ```
 
-- It skips git's own `.git` folders, not the repos, so nested repos are still searched.
-- It skips `.claude` folders, where agent worktrees are full copies of a repo and would list its items twice.
-- It matches only dated `.md` files in a folder named `backlog`. That keeps out other files that sit in such a folder, such as a `SKILL.md`.
+Their status, requester, claim and blocked lines:
+
+```
+grep -rH -E '^(status|requested-by|claimed-by):|^\*\*Blocked:\*\*' --include='[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*.md' --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.aws-sam --exclude-dir=.venv --exclude-dir=.claude <folder>
+```
+
+- Both skip git's own `.git` folders, not the repos, so nested repos are still searched.
+- Both skip `.claude` folders, where agent worktrees are full copies of a repo and would list its items twice.
+- Both match only dated `.md` files. Keep only the paths with `/backlog/` in them, which keeps out other files that sit in such a folder, such as a `SKILL.md`, and dated files outside a backlog.
+- An item with no `status:` line counts as `ready-to-investigate`.
+
+## The priority setting
+
+```
+${user_config.priority_requesters}
+```
+
+A comma-separated list of `requested-by` values whose items come first, in that order. If it's empty, or is its literal `${user_config...}` text because it was never saved, there are none.
 
 ## Report
 
-Group the items by the folder that holds each `backlog/`, written relative to the scan folder (for example `clients/acme-private`). Under each project, list its file names sorted by name, which puts the oldest first. Leave out projects with no items. End with one line: how many items in how many projects.
+Three groups, in this order, leaving out any that's empty. Each item goes in the first group that fits, so an item paused while a session still holds its claim is listed once, as waiting for the person:
+
+1. **Waiting for you:** items at a `waiting-for-*` status or `paused`, each with its status. Mark the ones with a `**Blocked:**` line as blocked.
+2. **In progress:** items with a `claimed-by:` line, or at `investigating`, `planning` or `building`, each with its status and the session that claimed it, or "not claimed".
+3. **Claude can pick up:** items at a `ready-to` status, or with none, each with its status.
+
+Within each group, list the items by the folder that holds each `backlog/`, written relative to the scan folder (for example `clients/acme-private`). Under each project, list items from the priority requesters first, in the setting's order, then the rest by file name, which puts the oldest first. Show an item's `requested-by` when it has one.
+
+End with the counts: items in each group, and how many projects.
 
 If nothing is found, say so.
 

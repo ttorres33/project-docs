@@ -24,6 +24,8 @@ allowed-tools:
   - Bash(git -C * show *)
   - Bash(git -C * ls-files)
   - Bash(git -C * ls-files *)
+  - Bash(git worktree list)
+  - Bash(git -C * worktree list)
 ---
 
 # Code review
@@ -32,9 +34,9 @@ You're reviewing uncommitted code changes before they're committed. You don't se
 
 **Review only. Never create, change or delete a file.** When a fix is obvious, describe it in the finding.
 
-**Run only shell commands that read:** git's `status`, `diff`, `log`, `show` and `ls-files`, plus `find`, `grep`, `ls`, `cat`, `head`, `sort` and `wc`. Claude Code runs these without asking inside the working folder. To keep it that way:
+**Run only shell commands that read:** git's `status`, `diff`, `log`, `show`, `ls-files` and `worktree list`, plus `find`, `grep`, `ls`, `cat`, `head`, `sort` and `wc`. Claude Code runs these without asking inside the working folder. To keep it that way:
 
-- Run them only on files and folders inside the working folder, not even on the folder above it. The one exception is `ls` on a split project's backlog folder (see "Read for context").
+- Run them only on files and folders inside the working folder, not even on the folder above it. The one exception is `ls` on a backlog folder outside it: a split project's, or the main folder's when the review runs in a worktree (see "Read for context").
 - Write file and repo paths out in full. Don't use loops or variables.
 - Quote wildcards given to `find` or git (`find . -name '*.md'`). An unquoted wildcard makes them ask.
 - Don't use `--output`, and don't redirect output to a file.
@@ -53,7 +55,7 @@ $ARGUMENTS
 Read it this way:
 
 - A Markdown file that reads as a plan is the plan the changes carry out.
-- A folder that is a git repo (it holds a `.git` folder) is a repo to review. There can be more than one.
+- A folder that is a git repo (it holds a `.git` folder, or a `.git` file, which is how a git worktree marks itself) is a repo to review. There can be more than one.
 - Everything else, including any other file or folder path, is what to focus on. Follow it as written: "only the error handling" means review only the error handling, and "only the lambdas/ folder" means review only the changes in that folder.
 
 If nothing was given, review every change in every repo found below.
@@ -89,7 +91,7 @@ In each repo:
 
 In each repo reviewed, when present: README.md, ARCHITECTURE.md and CLAUDE.md, and the test.md that covers the changed code. A repo can have several test.md files (or `TEST.md`), one per stack: find them with one search of the repo, skipping `node_modules`, `.aws-sam`, `.venv` and `.git`, and read the ones in the nearest folder above the changed files, or in that folder's `docs/`. Then the plan.
 
-Then list the file names in the project's `backlog/` folder (`ls <folder>/backlog`), and read the items whose names look related to the changes. Each item is a file named `YYYY-MM-DD-slug.md`. The folder sits beside the process notes, or, in a project split into a private and a shared repo, where the project's CLAUDE.md says the process notes are; list that one with `ls` even when it's outside the working folder. No folder means no backlog. List it even when the changes don't show it: a deleted item in an ignored backlog never appears in `git status` or `git diff`, and a split project's backlog can be in a repo with no changes.
+Then list the file names in the project's `backlog/` folder (`ls <folder>/backlog`), and read the items whose names look related to the changes. Each item is a file named `YYYY-MM-DD-slug.md`. The folder sits beside the process notes, or, in a project split into a private and a shared repo, where the project's CLAUDE.md says the process notes are; list that one with `ls` even when it's outside the working folder. When the repo is a git worktree (its `.git` is a file), the backlog is the main folder's, never the worktree's copy: `git -C <repo> worktree list` gives the main folder first. List its `backlog/` the same way (quote the path if it has spaces), and read the items from there too: the item only changes on main, so the worktree's copy is out of date while the build runs. No folder means no backlog. List it even when the changes don't show it: a deleted item in an ignored backlog never appears in `git status` or `git diff`, and a split project's backlog can be in a repo with no changes.
 
 Rules often live above the repo too, in a CLAUDE.md in a parent folder that holds several projects. Claude Code loads the CLAUDE.md files from the working folder and the folders above it into your context; follow them, and read the docs they point to when a check depends on them (for example the project's rules for pinning package versions). If one you need isn't in your context, open it by its exact path with Read. Don't list or search the folders above the working folder to look for them.
 
@@ -150,7 +152,7 @@ Do a dedicated pass through all the changes for error handling:
 - Are there other changes needed to support the goal of the plan?
 - Are there downstream consequences of any of the changes that weren't accounted for?
 - Are there any breaking changes that other projects might need to be aware of?
-- If the changes finish a backlog item, its file no longer exists in `backlog/`. If they finish only part of one, the item now says what's left.
+- If the changes finish a backlog item, its file no longer exists in `backlog/`. The exception is changes built for an item on its own branch: that item still exists, and it's deleted when the branch is merged. If the changes finish only part of an item, the item now says what's left.
 
 ### Documentation
 

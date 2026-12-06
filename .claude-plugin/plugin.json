@@ -1,7 +1,7 @@
 {
   "name": "project-docs",
-  "version": "0.8.0",
-  "description": "Maintains project documentation: README.md (what/how to use), ARCHITECTURE.md (design/patterns), test.md (how the tests work and run), process-notes/ (per-entry work history), a backlog/ folder (work to come back to), and A/B test docs, plus a plan reviewer and a code reviewer",
+  "version": "0.9.0",
+  "description": "Maintains project documentation: README.md (what/how to use), ARCHITECTURE.md (design/patterns), test.md (how the tests work and run), process-notes/ (per-entry work history), a backlog/ folder whose items carry a status saying whose turn they are, and A/B test docs, plus a plan reviewer, a code reviewer, and /work, which investigates, plans or builds one backlog item at a time, each build on its own branch",
   "author": {
     "name": "Teresa Torres",
     "email": "contact@producttalk.org"
@@ -18,13 +18,19 @@
     "ab-test",
     "experiments",
     "backlog",
-    "testing"
+    "testing",
+    "workflow"
   ],
   "userConfig": {
     "projects_folder": {
       "type": "directory",
       "title": "Projects folder",
       "description": "The folder that holds your projects, for example ~/Code. /project-docs:backlog-scan lists the backlog items of every project inside it."
+    },
+    "priority_requesters": {
+      "type": "string",
+      "title": "Priority requesters",
+      "description": "Requesters whose backlog items /project-docs:work picks first, in order, comma-separated (for example: platform, sam). A requester is a top-level folder under the projects folder, or a person's first name."
     }
   },
   "license": "MIT"

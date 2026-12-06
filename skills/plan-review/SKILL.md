@@ -64,7 +64,7 @@ Rules often live above the repo too, in a CLAUDE.md in a parent folder that hold
 4. **Missing steps.** Tests, docs, version numbers, callers or other projects affected by the change, and cleanup of temporary files.
 5. **Already tried.** Does a process note record this approach failing before?
 6. **Complexity.** Could a simpler approach work? Are there unnecessary abstractions?
-7. **Backlog.** Items the plan should include, and items the plan finishes, whose files the plan should delete as part of that work.
+7. **Backlog.** Items the plan should fold in. For a plan written for a backlog item: it gives the item's path at the top, it has a Verification section (each check with its command or what to look at, and the expected result), and it lists under "Needs your yes" what the project's rules say needs the person's answer.
 
 ## Report
 

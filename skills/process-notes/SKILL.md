@@ -25,6 +25,10 @@ Update process notes when any of these conditions occur:
 
 ## How to Update
 
+### Where the notes go
+
+The `process-notes/` folder at the root of the current working directory. Inside a git worktree under `.claude/worktrees/`, use the main folder's instead, never the worktree's: the main folder is the part of the working directory's path before `/.claude/worktrees/`. A note written in the worktree would land on its branch, or, where the process notes are ignored, be deleted along with the worktree. In that case, every `process-notes` in the commands below means the main folder's, written out in full.
+
 ### Step 1: Check format
 
 Before writing anything, check which format the project is using:
@@ -182,7 +186,7 @@ Note: the file starts with `# Title`, NOT `## [timestamp] Entry N: Title`. The t
 
 ## File Location
 
-- Always write new entries to the top level of `process-notes/` in the current working directory root, never into a month folder
+- Always write new entries to the top level of `process-notes/` in the current working directory root (inside a worktree, the main folder's; see "Where the notes go"), never into a month folder
 - Each entry is its own file — never append to an existing entry file, never read the whole folder
 - Never modify existing entry files, only create new ones. The tidy script moves older entries into `YYYY-MM/` and `no-date/` folders, but never changes their content
 

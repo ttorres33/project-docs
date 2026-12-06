@@ -6,7 +6,8 @@ A Claude Code plugin for maintaining project documentation, keeping a backlog, a
 - **ARCHITECTURE.md** - How is this designed and why (design, patterns, conventions, file layout)
 - **test.md** - How is this tested (the layers of tests, how to run each, who runs the ones that touch real services)
 - **process-notes/** - Work history documenting decisions, dead ends, and progress. Each entry is a separate file named `YYYY-MM-DDTHHMM-slug.md`, so writes stay atomic and grep works naturally. The top level holds only the current month's entries; older months are filed into `YYYY-MM/` subfolders and undated entries into `no-date/` each time a new entry is written. Reading recent entries is `find process-notes -name '*.md' -not -path '*/no-date/*' | sort -r | head -3`.
-- **backlog/** - Work to come back to later, one file per item named `YYYY-MM-DD-slug.md`, plus a scan that lists the items of every project in your projects folder
+- **backlog/** - Work to come back to later, one file per item named `YYYY-MM-DD-slug.md`, each with a status that says whose turn it is, plus a scan that lists the items of every project in your projects folder
+- **/work** - Works the backlog one step at a time: investigates, plans or builds the next item whose turn is Claude's, each build on its own branch in a git worktree, and stops for your review between steps
 - **A/B test docs** - Structured documentation for experiments and tests
 - **Plan and code reviews** - A plan reviewer for before you build, and a code reviewer for before you commit, both checking the work against the project's own docs and standards
 
@@ -28,8 +29,9 @@ In Claude Code, run:
 | `/project-docs:architecture` | Updates ARCHITECTURE.md: how the project is designed and why |
 | `/project-docs:test-doc` | Updates test.md: how the project's tests work and how to run them |
 | `/project-docs:all-docs` | Runs process-notes, readme, architecture and test-doc, in that order |
-| `/project-docs:backlog` | Keeps the project's `backlog/` folder: work to come back to later, one file per item |
-| `/project-docs:backlog-scan` | Lists the backlog items of every project in your projects folder |
+| `/project-docs:backlog` | Keeps the project's `backlog/` folder: work to come back to later, one file per item, each with a status saying whose turn it is |
+| `/project-docs:work` | Works the backlog: investigates, plans or builds one item, then stops for your review |
+| `/project-docs:backlog-scan` | Lists the backlog items of every project in your projects folder, by whose turn each one is |
 | `/project-docs:plan-review` | Reviews a plan before it's built |
 | `/project-docs:code-review` | Reviews uncommitted changes before they're committed |
 | `/project-docs:ab-test` | Documents an A/B test |
@@ -159,18 +161,19 @@ It only runs when you type it; Claude doesn't start it on its own. In a project 
 
 ### `/project-docs:backlog`
 
-Keeps work to come back to later in a `backlog/` folder, one Markdown file per item. Each file is named `YYYY-MM-DD-slug.md`, so the folder listing shows what each item is and how long it has waited. Claude uses the skill on its own at these moments:
+Keeps work to come back to later in a `backlog/` folder, one Markdown file per item. Each file is named `YYYY-MM-DD-slug.md`, so the folder listing shows what each item is and how long it has waited. Each item has a status that says whose turn it is: Claude's, to investigate, plan or build it, or yours, to review what Claude did. `/project-docs:work` takes the items whose turn is Claude's. Claude uses the backlog skill on its own at these moments:
 
 - **Something comes up that should wait** (a gap in the code, a bug outside the task, a feature set aside to keep the scope down): Claude asks whether to add it, drafts the item, and writes it after you sign off.
 - **You ask for an item, or say to come back to something later:** Claude writes it without a draft, then shows you what it wrote, so you can ask for changes.
-- **Starting a new plan or project:** Claude checks the backlog for related items and asks whether to include them.
-- **Finishing an item:** Claude deletes its file as part of the work, so when the backlog is committed, the deletion goes in the same commit as the fix. A partly finished item is rewritten to say what's left. Items are never marked done.
+- **Starting a new plan or project:** Claude checks the backlog for related items and asks whether to include them. An item you want included is folded into the one being planned.
+- **You move an item along** (approving it, sending it back with feedback, pausing it, releasing a claim): Claude sets the status, writes your feedback under Feedback with the date, and commits the item.
+- **Finishing an item:** an item built on its own branch is deleted when the branch is merged. Otherwise Claude deletes its file as part of the work, so when the backlog is committed, the deletion goes in the same commit as the fix. A partly finished item is rewritten to say what's left. Items are never marked done.
 - **The work depends on a change in another project:** Claude writes a request into that project's backlog and tells you where. It doesn't commit the request; that project's own sessions do.
 - **Claude finds an issue in another project's code:** Claude tells you what it found and asks whether to add it to that project's backlog.
 
 A request to another project says what's changing or what was found, and how that project might be affected. The research is left to that project's own agent.
 
-**Where the folder goes:** beside the project's process notes. In a project split into a private and a shared repo, that's the private repo, wherever the project's CLAUDE.md says the process notes are. A repo with no process notes keeps it at the root.
+**Where the folder goes:** beside the project's process notes. In a project split into a private and a shared repo, that's the private repo, wherever the project's CLAUDE.md says the process notes are. A repo with no process notes keeps it at the root. A session working in a git worktree uses the main folder's backlog, never the worktree's copy.
 
 **Committed or not:** the backlog is committed only if the process notes are. Where `process-notes/` is gitignored, as in a public repo, `/backlog/` is added to `.gitignore` too. In a repo with no process notes, Claude asks you once. A backlog Claude creates in another project with no process notes is gitignored, the safe default.
 
@@ -178,8 +181,9 @@ A request to another project says what's changing or what was found, and how tha
 
 ```markdown
 ---
-stack: billing-api
+status: ready-to-investigate
 requested-by: storefront
+stack: billing-api
 ---
 
 # Retry failed invoice emails
@@ -193,24 +197,78 @@ requested-by: storefront
 **Open questions:** if any
 ```
 
-- Both frontmatter fields are optional. `stack:` names the stack or the part of the repo the item belongs to, so `grep -rl '^stack: billing-api' backlog/` finds all of its items. `requested-by:` names the project that asked.
+- `status:` says whose turn the item is (see the table below). A new item starts at `ready-to-investigate`, and an item with no `status:` line counts as that.
+- `requested-by:` names who asked. A project is named by its top-level folder in your projects folder: a request from `clients/acme-private` says `clients`. You're named by your first name (the first word of your git `user.name`), for an item you asked for. An item Claude suggests and you approve is requested by the project whose agent suggested it.
+- `stack:` is optional. It names the stack or the part of the repo the item belongs to, so `grep -rl '^stack: billing-api' backlog/` finds all of its items.
+- While a session works on an item, the item also has `claimed-by:` (the session's name, or `unnamed session` when it has none) and `session-id:`, so `/work` and other sessions leave it alone. If a session dies mid-step, tell Claude to release the claim. `claude --resume <session-id>` picks the dead session back up first, if you want it.
+- Sections are added as the item moves along: Plan, Branch, Results, Feedback, and Blocked when a step was stopped.
 - An item can be just an `**Investigate:**` line when nothing has been looked into yet.
+
+**Statuses:**
+
+| Status | Whose turn | What happens next |
+|---|---|---|
+| `ready-to-investigate` | Claude | `/work` answers the open questions |
+| `investigating` | Claude, working on it | |
+| `waiting-for-review` | You | you read the answers, then set `ready-to-plan`, send it back with more questions, pause it, or delete it |
+| `ready-to-plan` | Claude | `/work` writes a plan |
+| `planning` | Claude, working on it | |
+| `waiting-for-plan-approval` | You | `ready-to-build`, or back to `ready-to-plan` with feedback |
+| `ready-to-build` | Claude | `/work` builds it on its own branch |
+| `building` | Claude, working on it | |
+| `waiting-for-sign-off` | You | say yes in a session, and Claude merges it into main, deletes the item and removes the branch; or send it back to `ready-to-build` with feedback |
+| `paused` | You | nothing picks it up until you set a status |
+
+- You move an item out of your statuses by telling a session or by editing the file.
+- Claude pauses an item on its own only when a step is blocked: a test that keeps failing, a change needed in another project first, a question only you can answer. The item gets a Blocked note saying what stopped the step and what was tried.
+
+**Project history on main.** The item, the plan and the process notes are committed on main, from the main folder. A build's code, and the docs that describe it, go on its branch. So before claiming an item or committing one on main, a regular session runs the same starting-point check as `/work` (below): `main` checked out in the main folder, `git fetch` working, main not behind its remote. If a check fails, Claude says so and waits for you.
+
+**Every change as an item.** If your project's rules say every change starts as a backlog item, work you start in a regular session gets an item too: requested by you, starting at `planning`, claimed by that session. You plan it together, and the build still goes on its own branch.
 
 **Add this to CLAUDE.md.** Most of these moments come up without anyone asking for the skill, so add this to your project's CLAUDE.md, or to the one in the folder that holds your projects:
 
 ```
 ## Backlog
 
-When working through a plan or project, if something comes up that we should return to later, use the backlog skill to capture it in the backlog. You can also add items to other projects' backlogs.
+When working through a plan or project, if something comes up that we should return to later, use the backlog skill to capture it in the backlog. You can also add items to other projects' backlogs. `/work` works the backlog one step at a time.
 ```
 
 `/project-docs:plan-review` and `/project-docs:code-review` check the backlog too.
 
+### `/project-docs:work [item]`
+
+Works the backlog one step at a time: investigates, plans or builds one item, then stops for your review. It also starts when you ask Claude to work the backlog, and when you say yes to a build waiting for your sign-off.
+
+- **Which item:** the one you name, if it's Claude's turn. Otherwise the next one: items from your priority requesters first (see backlog-scan below), then `ready-to-build`, `ready-to-plan` and `ready-to-investigate`, then the oldest. Claimed items are skipped. When nothing is ready, it lists what's waiting for you.
+- **Investigate:** answers the item's open questions with the permissions Claude already has, without deploying or changing the project's files. The item goes to `waiting-for-review`.
+- **Plan:** writes a plan named after the item, with a Verification section (the checks that show the build is done) and, where your project's rules say something needs your answer, a "Needs your yes" section. Related backlog items go there too, each asking whether to fold it in, or, for one with its own plan or build, what the overlap means. Runs plan-review. The item goes to `waiting-for-plan-approval`. When you approve the plan in a session, Claude writes your answer beside each "Needs your yes" line; if you approve by editing the files yourself, write the answers in the plan.
+- **Build:** works on a branch named after the item (the file name without its date), in a git worktree at `.claude/worktrees/<branch>`, starting from your local `main`. It installs only what the committed lockfile says, runs the tests, runs code-review and each Verification check, commits on the branch through your project's commit process, and writes the results into the item. The item goes to `waiting-for-sign-off`. The code in your main folder isn't touched.
+- **Your yes:** Claude merges the branch into main with a merge commit, deletes the item, removes the branch and its worktree, and leaves pushing to your project's commit process. Then you deploy, if the project deploys. A merge conflict is resolved on the branch, retested and sent back to you.
+- **Starting point:** before claiming an item, `/work` checks that the main folder has `main` checked out, that `git fetch` works, and that main isn't behind its remote. It checks the repo that holds the backlog and, for a build, each repo the build changes, and it checks again before merging. If a check fails, it says so in the chat and stops without claiming or changing the item. It never pulls or switches branches: you sort it out and run `/work` again.
+- **Blocked:** the item goes to `paused` with a note saying why, for example when a "Needs your yes" line has no answer or a worktree check fails. When the note proposes a fix the worktree checks need, or a missing test doc, your yes has Claude make it on main and set the item back to `ready-to-build`. Other blockers are yours to resolve; then you set the status.
+- **Questions only you can answer** go into the item, not the chat, so you answer them when you review it.
+- **Pushing** follows your project's commit process. `/work` never pushes on its own.
+
+**Worktrees.** A git worktree is a second checkout of the repo, on its own branch, in its own folder. `/work` puts them in `.claude/worktrees/` and adds `/.claude/worktrees/` to `.gitignore` when it's missing, committing that line on main. Claude Code's own worktrees go in the same folder.
+
+Because the worktree sits inside the project folder, each build checks it before changing anything:
+
+- **Your test runners don't pick it up.** From the main folder, each test command in your test docs lists its tests without running them, and nothing under `.claude/worktrees/` may appear. A runner that searches every folder would otherwise run each test twice, the second time on the branch's code, and a suite that costs money would cost twice.
+- **Tests work from the worktree.** In a new worktree, before any change, the tests Claude runs find the same tests as the main folder, and pass.
+
+When a check fails, the build stops and proposes a fix. No build can make that fix, since every build runs these checks first, so after your yes Claude makes it on main. That means a project's first build may stop here. For jest, the fix is `<rootDir>/.claude/worktrees/` in `testPathIgnorePatterns` and `modulePathIgnorePatterns`: a pattern without `<rootDir>` would also hide every test when jest runs inside the worktree. pytest already skips folders whose names start with a dot.
+
+Other tools that search the project folder, such as scripts using `grep -r` or `find`, or checks that run when a session starts, see the worktrees too. Have them skip `.claude/worktrees/` under the folder they start from.
+
+A project with no automated tests skips the checks. A project with tests needs a test doc (test.md, or a testing section in its README), so `/work` knows how to run them.
+
 ### `/project-docs:backlog-scan [output-file]`
 
-Lists the backlog items of every project in your projects folder, nested repos included, grouped by project and sorted oldest first. It shows file names only and doesn't open the files.
+Lists the backlog items of every project in your projects folder, nested repos included, grouped by whose turn each one is: waiting for you (blocked ones marked), in progress (with the session working on each), and ready for Claude to pick up. Within each group it lists items by project, priority requesters first, then oldest first. It reads only each item's status, requester, claim and blocked lines.
 
 - **The projects folder** is a plugin setting. You're asked for it when you install the plugin from `/plugin`, and you can set or change it any time with `/plugin configure project-docs`. If it isn't set, the scan asks which folder to use.
+- **Priority requesters** is a plugin setting too: a comma-separated list of `requested-by` values whose items come first, in order, for example `platform, sam`. `/work` picks their items first. Set it with `/plugin configure project-docs`.
 - **`output-file` (optional):** also saves the list to this file, as Markdown. What you type counts as a path when it starts with `/`, `./` or `~/` or ends in a file extension; spaces are fine. Without it, the scan writes nothing.
 - It lists every dated `.md` file (`YYYY-MM-DD-...md`) in any folder named `backlog`, so a dated file in a `backlog` folder that isn't a backlog would show up too. It skips `node_modules`, `.git`, `.aws-sam`, `.venv` and `.claude` folders (agent worktrees live under `.claude`).
 
@@ -222,14 +280,14 @@ Reviews uncommitted changes against the project's own docs and standards: README
 - Error handling coverage
 - Test coverage (unit and integration), and whether test.md still describes the layers of tests and how to run each, and covers every test that costs money or leaves something behind. It doesn't expect each test to be listed.
 - Security (secrets, least-privilege, input validation, logging hygiene, CORS, injection, dependencies and version pinning)
-- Completeness (other changes the plan needs, downstream effects, breaking changes for other projects, and backlog items it finishes, whose files should be gone)
+- Completeness (other changes the plan needs, downstream effects, breaking changes for other projects, and backlog items it finishes, whose files should be gone, except an item built on its own branch, which is deleted when the branch is merged)
 - Documentation (README, ARCHITECTURE.md, test.md), including anything in test.md the changes made untrue
 
 It covers staged edits, unstaged edits and new files, including new files inside new folders.
 
 What you type after the command:
 - **A plan file:** the plan the changes carry out. Otherwise it uses the most recently changed plan in `.claude/plans/`, and says so if that plan doesn't match the changes.
-- **A repo folder:** review only that repo. Otherwise it reviews every repo with uncommitted changes in the working folder and the folders directly inside it, so it works from a folder that holds several repos.
+- **A repo folder:** review only that repo. A git worktree counts as a repo, and its backlog is the main folder's. Otherwise it reviews every repo with uncommitted changes in the working folder and the folders directly inside it, so it works from a folder that holds several repos.
 - **Anything else:** what to focus on, for example `only the error handling`.
 
 ### `/project-docs:plan-review`
@@ -241,7 +299,7 @@ Reviews a plan before it's built. It checks:
 - Missing steps (tests, docs, version numbers, affected callers, cleanup)
 - Approaches the newest process notes say were already tried
 - Unnecessary complexity
-- Backlog items the plan should include or finish
+- Backlog items the plan should fold in, and, for a plan written for an item, that it links back to the item, has a Verification section, and lists under "Needs your yes" what your project's rules say needs your answer
 
 Type a plan file to review it. Otherwise it uses the most recently changed plan in `.claude/plans/` of the working folder or of a folder directly inside it. Anything else you type is what to focus on, for example `only step 3`.
 
@@ -250,7 +308,7 @@ Type a plan file to review it. Otherwise it uses the most recently changed plan 
 - Each runs as its own subagent on Fable, in the background, so you can keep working. Its findings arrive in the conversation when it finishes, grouped as "Must fix" and "Should fix", with file and line references.
 - Each review counts against your usage. A setup that can't use Fable, such as a gateway not configured for it, has these requests refused. Setting `ANTHROPIC_DEFAULT_FABLE_MODEL` to a model you can use makes `fable` mean that model for the session.
 - The reviewer doesn't see your conversation. Everything it needs comes from the skill, what you type, and the files.
-- Neither reviewer has the Edit or Write tool. Both use the shell only to read: searching with `find` and `grep`, plus git for code-review. Shell commands that change files ask you first, unless your own settings already allow them.
+- Neither reviewer has the Edit or Write tool. Both use the shell only to read: searching with `find` and `grep`, plus git for code-review (`status`, `diff`, `log`, `show`, `ls-files` and `worktree list`). Shell commands that change files ask you first, unless your own settings already allow them.
 - code-review runs its git commands without asking. Those rules match by pattern, so a few commands that write could match them too, such as `git diff --output=<file>`. The reviewer is told to run only commands that read.
 
 ### Claude Code's built-in `/code-review`
@@ -268,6 +326,17 @@ When you ask Claude to "review the code", it may start the built-in instead. If 
 ```
 
 With this setting, Claude no longer starts the built-in review on its own, and typing `/code-review` still runs it. Plugin skills aren't affected by `skillOverrides`, so this plugin's review works as before.
+
+## Upgrading from 0.8
+
+- Backlog items now carry a `status:` saying whose turn they are. Existing items have none, which counts as `ready-to-investigate`, so `/work` can pick them up.
+- `requested-by:` is now on every item: a project's top-level folder in your projects folder, or your first name. Existing `requested-by` values aren't rewritten.
+- New skill, `/project-docs:work` (see above). It builds on branches in git worktrees under `.claude/worktrees/` and adds that folder to `.gitignore`.
+- A project's first build may stop at the worktree checks, proposing a fix to a test runner that would pick up the worktree's tests.
+- New setting, priority requesters: set it with `/plugin configure project-docs`.
+- backlog-scan now groups items by whose turn they are.
+- A process note written from inside a worktree goes in the main folder's `process-notes/`.
+- code-review treats a worktree as a repo and reads the main folder's backlog.
 
 ## Upgrading from 0.7
 
