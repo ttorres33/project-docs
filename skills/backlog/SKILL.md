@@ -141,7 +141,7 @@ Get both with one command:
 f=$(ls ~/.claude/projects/*/"$CLAUDE_CODE_SESSION_ID".jsonl 2>/dev/null | head -1); n=$(grep -h '^{"type":"custom-title"' "$f" 2>/dev/null | tail -1 | sed 's/.*"customTitle":"\([^"]*\)".*/\1/'); [ -n "$n" ] || n=$(grep -h '^{"type":"ai-title"' "$f" 2>/dev/null | tail -1 | sed 's/.*"aiTitle":"\([^"]*\)".*/\1/'); echo "session-id: $CLAUDE_CODE_SESSION_ID"; echo "name: $n"
 ```
 
-- The name is the one the person gave the session (with `/rename` or `--name`), else the title Claude Code gave it.
+- The name is the one the person gave the session (with `/rename` or `--name`), else the title Claude Code gave it. When the person typed `/project-docs:work <item>`, the plugin's hook has already named the session after the item's slug.
 - Always write `claimed-by:`: it's the line `/work` and backlog-scan look for. With no name, write `claimed-by: unnamed session`. With no ID either, leave out `session-id:` and add the date and time: `claimed-by: unnamed session, 2026-03-02 14:10`.
 - The claim lines come off when the step ends.
 
