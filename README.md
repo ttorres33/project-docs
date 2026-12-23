@@ -241,6 +241,7 @@ When working through a plan or project, if something comes up that we should ret
 Works the backlog one step at a time: investigates, plans or builds one item, then stops for your review. It also starts when you ask Claude to work the backlog, and when you say yes to a build waiting for your sign-off.
 
 - **Which item:** the one you name, if it's Claude's turn. Otherwise the next one: items from your priority requesters first (see backlog-scan below), then `ready-to-build`, `ready-to-plan` and `ready-to-investigate`, then the oldest. Claimed items are skipped. When nothing is ready, it lists what's waiting for you.
+- **Session name:** when you type the item (`/project-docs:work <item>`, or `/work <item>`), the plugin's hook (see [Hook](#hook)) names the session after it, replacing any name the session had, so the item's `claimed-by:` shows it too. A file name or path is cut to the item's slug, without the date or `.md`; more than one word is used as typed. `/work` with no item keeps the session's name, because Claude picks the item after the hook has run.
 - **Investigate:** answers the item's open questions with the permissions Claude already has, without deploying or changing the project's files. The item goes to `waiting-for-review`.
 - **Plan:** writes a plan named after the item, with a Verification section (the checks that show the build is done) and, where your project's rules say something needs your answer, a "Needs your yes" section. Related backlog items go there too, each asking whether to fold it in, or, for one with its own plan or build, what the overlap means. Runs plan-review. The item goes to `waiting-for-plan-approval`. When you approve the plan in a session, Claude writes your answer beside each "Needs your yes" line; if you approve by editing the files yourself, write the answers in the plan.
 - **Build:** works on a branch named after the item (the file name without its date), in a git worktree at `.claude/worktrees/<branch>`, starting from your local `main`. It installs only what the committed lockfile says, runs the tests, runs code-review and each Verification check, commits on the branch through your project's commit process, and writes the results into the item. The item goes to `waiting-for-sign-off`. The code in your main folder isn't touched.
@@ -326,6 +327,18 @@ When you ask Claude to "review the code", it may start the built-in instead. If 
 ```
 
 With this setting, Claude no longer starts the built-in review on its own, and typing `/code-review` still runs it. Plugin skills aren't affected by `skillOverrides`, so this plugin's review works as before.
+
+## Hook
+
+The plugin runs one hook, on every prompt you send. It names the session when the prompt is `/work` with an item (see Session name under `/project-docs:work`), and does nothing otherwise.
+
+- It needs `python3`, 3.9 or later, on your PATH. When the command doesn't exist, Claude Code records a non-blocking hook error on each prompt, and the prompt goes through unchanged (checked 2026-12-23; other setups, such as a Mac without Apple's command line tools, weren't checked).
+- It sees only the text you typed, so a `/work` command of your own, or from another plugin, also renames the session.
+- How it's tested: [test.md](test.md).
+
+## Upgrading from 0.9
+
+- Typing `/project-docs:work <item>` now names the session after the item. See Session name under `/project-docs:work`, and [Hook](#hook).
 
 ## Upgrading from 0.8
 
