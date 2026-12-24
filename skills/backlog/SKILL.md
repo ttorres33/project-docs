@@ -71,11 +71,12 @@ stack: billing-api
 **Title:** every item has a `# ` title line after the frontmatter. `/work` finds items by it.
 
 **Frontmatter:**
-- **`status:`** on every item; see Statuses. A new item starts at `ready-to-investigate`, except one written to start work in a regular session (see Working on an item). An item with no `status:` line counts as `ready-to-investigate`.
+- **`status:`** on every item; see Statuses. A new item starts at `ready-to-investigate`, with two exceptions: one written to start work in a regular session (see Working on an item), and one whose work has to wait for a known date, which starts at `paused` with a `revisit:` date (see Revisit dates). An item with no `status:` line counts as `ready-to-investigate`.
 - **`requested-by:`** on every item, naming who asked:
   - **A project:** a request from another project, or an item a project's agent suggested and the person approved. Use the top-level folder under the projects folder, `${user_config.projects_folder}`, that holds the asking repo: for `<projects folder>/clients/acme-private`, that's `clients`. If the setting is empty, or appears here as its literal `${user_config...}` text because it was never saved, use the asking repo's own folder name.
   - **The person:** an item they asked for ("add this to the backlog", "come back to this later"). Use their first name: the first word of `git config user.name` in the repo, in lowercase.
 - **`stack:`** only when it applies: the stack, or the part of the repo the item belongs to (an app, a package), so `grep -rl '^stack: billing-api' backlog/` finds all of its items.
+- **`revisit:`** only on a `paused` item, and optional: the date, `YYYY-MM-DD`, from which `/work` picks the item up again (see Revisit dates). It counts only while the status is `paused`.
 - **`claimed-by:` and `session-id:`** while a session works on the item (see Claiming).
 
 **Sections,** each added by the step that needs it, never replacing an earlier one:
@@ -105,10 +106,20 @@ stack: billing-api
 | `ready-to-build` | Claude | `/work` builds on a branch |
 | `building` | Claude, claimed | |
 | `waiting-for-sign-off` | the person | their yes, said in a session: Claude merges into main, deletes the item, and removes the branch and its folder; then they deploy if the project deploys. Or back to `ready-to-build` with feedback |
-| `paused` | the person | nothing picks it up; they set whatever status they want after reviewing it |
+| `paused` | the person | nothing picks it up; they set whatever status they want after reviewing it. With a `revisit:` date, it's Claude's turn from that date on: `/work` checks whether the reason it was paused still holds |
 
-- **Who moves an item:** Claude moves it from a `ready-to` status to its in-progress status, and on to the next `waiting-for` status. Only the person moves it out of a `waiting-for` status or `paused`, by telling a session or by editing the file. The yes at `waiting-for-sign-off` is said in a session, because Claude merges on the spot.
-- **Pausing:** Claude pauses or unpauses an item only when the person says so, with one exception: a blocker sends the item to `paused` with a `**Blocked:**` note saying what stopped the step and what was tried. Blockers include a test that keeps failing after two or three fixes, a build that needs another project's change first, and a question the project's rules say only the person can answer that comes up after planning or was never answered. The work skill lists the rest.
+- **Who moves an item:** Claude moves it from a `ready-to` status to its in-progress status, and on to the next `waiting-for` status. Only the person moves it out of a `waiting-for` status or `paused`, by telling a session or by editing the file, with one exception: from a paused item's `revisit:` date on, `/work` does (see Revisit dates). The yes at `waiting-for-sign-off` is said in a session, because Claude merges on the spot.
+- **Pausing:** Claude pauses or unpauses an item only when the person says so, with these exceptions:
+  - A blocker sends the item to `paused` with a `**Blocked:**` note saying what stopped the step and what was tried. Blockers include a test that keeps failing after two or three fixes, a build that needs another project's change first, and a question the project's rules say only the person can answer that comes up after planning or was never answered. The work skill lists the rest.
+  - An item whose work has to wait for a known date is written at `paused` with a `revisit:` date.
+  - `/work` takes a paused item up again from its `revisit:` date on.
+- **Revisit dates:** a paused item's `revisit: YYYY-MM-DD` line says when to look at it again.
+  - **From that date on,** the date itself included, the item counts as `ready-to-investigate`, and `/work` picks it up like any other. Its Investigate step checks whether the reason the item was paused still holds, and the item goes to `waiting-for-review` either way. The person decides what's next, which may be pausing it again with a new date; Claude doesn't move the date on its own.
+  - **A paused item with a claim** isn't picked up, whatever its date, until the claim comes off: either its step is still running, or the claim is stale and the person releases it.
+  - **Who sets one:** the person, by telling a session ("pause this until March 2", "come back to it in 30 days") or by editing the file. Claude adds one on its own when the wait is for a known date or length of time, for example a check that needs 30 days of logs, and says in the item why that date: in the Why of a new item, or in the `**Blocked:**` note of a blocked one.
+  - **Work the date out with a command,** never by hand: `date +%F` for today, and `date -v+30d +%F` on macOS or `date -d '+30 days' +%F` on Linux for 30 days ahead (`-v+1m` or `'+1 month'` for a month). A date given without a year is the next one to come.
+  - **Taking it off:** whoever moves the item out of `paused` removes the `revisit:` line, including `/work` when it claims the item.
+  - **A `revisit:` that isn't a `YYYY-MM-DD` date** counts as no date. Lists show it as written, so the person can fix it.
 - **Paused mid-step:** if the person pauses an item while a step runs, the step finishes and the item stays `paused`.
 - **A stale claim** (a session that died mid-step) is released when the person says so: the claim lines come off, and the status goes back to that step's `ready-to` status, or to whatever the person names. The `session-id` lets them resume the dead session first.
 - **Deleting an item that has an open build** (one with a `**Branch:**` section, or a worktree under `.claude/worktrees/` named for its slug, which a blocked build can leave): ask first, then remove its worktrees and branches, locally and on the remote. Deleting a branch from the remote is a push, so it follows the project's commit process.
@@ -155,6 +166,7 @@ f=$(ls ~/.claude/projects/*/"$CLAUDE_CODE_SESSION_ID".jsonl 2>/dev/null | head -
 
 Said in any session:
 - Set the status they chose, write their notes under `**Feedback:**` with the date, remove any claim lines, and commit the item on main (see Committing on main). Go on to the next step only if they say to; `/project-docs:work <item>` does it.
+- **Pausing with a date** writes the `revisit:` line, and **moving an item out of `paused`** removes it (see Revisit dates).
 - **At plan approval,** write the person's answer to each "Needs your yes" line beside that line in the plan, and commit the plan with the item. The build won't start without them.
 - **The yes at `waiting-for-sign-off`** starts the merge, which is the work skill's: invoke it, without writing anything to the item first, since the merge deletes it.
 - **A yes to a fix a `**Blocked:**` note proposes:** invoke the work skill. Some fixes go straight on main.
@@ -176,6 +188,7 @@ Said in any session:
 
 - **Something comes up that should wait** (a gap in the code, a bug outside the task, a feature set aside to keep the scope down): ask in one line whether to add it to the backlog. If yes, draft the item, show it, and write the file only after the person signs off.
 - **The person asks for an item, or says to come back to something later:** write it without a draft, then show what you wrote, so they can ask for changes.
+- **Work that waits for a date** ("check the logs again in 30 days"): write the item at `paused` with a `revisit:` date, and say why that date in Why. The two rules above still say whether to draft it first.
 - **Starting a new plan or project:** list the file names in `backlog/`, read the items whose names look related, and ask whether to include them in the plan. If none look related, you can say in a few words that you checked and none relate, but don't list the items.
   - **An item the person wants included** is folded in. When the plan is for an item, the related item's text moves into it, and its own file is deleted on main. Otherwise the plan covers it, and its file is deleted with the work, as in "Finishing an item".
 - **Finishing an item:**
@@ -193,7 +206,7 @@ Its backlog goes where "Where it lives" says, in that project. Go straight to th
 - **Your work depends on a change there:** write a request into its backlog without asking first. Then tell the person in one line which project and which file you wrote, and name any `.gitignore` change. Don't commit the file, and don't mention that it's uncommitted. That project's own sessions commit it.
 - **You find an issue in its code:** tell the person what you found and ask whether to add it to that project's backlog. If yes, write it the same way.
 
-**Report the problem, and leave the research to that project's agent.** Say what's changing or what you found, and how that project might be affected. Don't trace every place it's affected or design the fix: the project's own agent knows its code and does that. A request starts at `status: ready-to-investigate`, with `requested-by:` naming your project as "Item files" says: the top-level folder under the projects folder, not the name of a nested repo.
+**Report the problem, and leave the research to that project's agent.** Say what's changing or what you found, and how that project might be affected. Don't trace every place it's affected or design the fix: the project's own agent knows its code and does that. A request starts at `status: ready-to-investigate`, or at `paused` with a `revisit:` date when it can't be looked at before then, with `requested-by:` naming your project as "Item files" says: the top-level folder under the projects folder, not the name of a nested repo.
 
 A good request:
 
