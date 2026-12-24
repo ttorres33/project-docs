@@ -1,6 +1,6 @@
 ---
 name: work
-description: Works the backlog one step at a time. Picks the next item whose turn is Claude's (ready to investigate, plan or build), does that one step, and stops; builds happen on their own branch in a git worktree. Use when asked to work the backlog or a named item, when the person says yes to a build waiting for their sign-off (the yes starts the merge), and when they say yes to a fix that a Blocked note proposes.
+description: Works the backlog one step at a time. Picks the next item whose turn is Claude's (ready to investigate, plan or build, or paused until a date that has come), does that one step, and stops; builds happen on their own branch in a git worktree. Use when asked to work the backlog or a named item, when the person says yes to a build waiting for their sign-off (the yes starts the merge), and when they say yes to a fix that a Blocked note proposes.
 argument-hint: "[item]"
 ---
 
@@ -19,7 +19,7 @@ $ARGUMENTS
 ```
 
 - **Empty:** choose the next item (see Choosing).
-- **An item** (its file name, its slug, or a path): work that item if it's in a `ready-to` status. Otherwise say whose turn it is, or which session claimed it, and stop.
+- **An item** (its file name, its slug, or a path): work that item if it's in a `ready-to` status, or `paused` with a `revisit:` date that's today or earlier and no claim (see Choosing). Otherwise say whose turn it is, which session claimed it, or, for a paused item with a later date, the date it's waiting for, and stop.
 - **The person's yes** to an item at `waiting-for-sign-off`, given here or in what they just said: do "After the yes". If several items are waiting and it isn't clear which one they mean, ask.
 - **The person's yes to a fix a `**Blocked:**` note proposes:** do "A yes to a proposed fix".
 
@@ -37,15 +37,15 @@ Run it in the repo that holds the backlog; from a split project's parent folder,
 
 ## Choosing
 
-Read every item's key lines in one command, with the backlog's full path:
+Read today's date and every item's key lines in one command, with the backlog's full path:
 
 ```bash
-grep -H -E '^(status|requested-by|claimed-by):|^# ' <backlog>/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*.md
+date +%F; grep -H -E '^(status|requested-by|claimed-by|revisit):|^# |^\*\*Blocked:\*\*' <backlog>/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*.md
 ```
 
 Every item has a `# ` title line, so every item shows up, including one with no `status:` line, which counts as `ready-to-investigate`.
 
-Leave out claimed items (a `claimed-by:` line) and any item not in a `ready-to` status. Then pick:
+Leave out claimed items (a `claimed-by:` line) and any item not in a `ready-to` status, except an unclaimed `paused` item whose `revisit:` date is today or earlier: it counts as `ready-to-investigate` below. `YYYY-MM-DD` dates compare as text, so compare the `revisit:` value with the date the command printed first. A `revisit:` that isn't a `YYYY-MM-DD` date counts as no date. Then pick:
 
 1. Items from the priority requesters first, in the order the setting lists them. The setting:
    ```
@@ -55,7 +55,7 @@ Leave out claimed items (a `claimed-by:` line) and any item not in a `ready-to` 
 2. Then `ready-to-build`, then `ready-to-plan`, then `ready-to-investigate`.
 3. Then the oldest, by file name.
 
-If nothing is ready, say so and list what's waiting for the person: each `waiting-for-*` and `paused` item with its status, marking the ones with a `**Blocked:**` note.
+If nothing is ready, say so and list what's waiting for the person: each `waiting-for-*` and `paused` item with its status, marking the ones with a `**Blocked:**` note. List the paused items whose `revisit:` date is still ahead apart from the rest, as waiting for a date, each with its date. Show a `revisit:` that isn't a date as written, so the person can fix it.
 
 ## The starting point
 
@@ -65,6 +65,7 @@ Before claiming the item, check the starting point as the backlog skill's "The s
 
 ### Investigate (`ready-to-investigate` → `waiting-for-review`)
 
+- **A paused item whose revisit date has come:** the claim sets `investigating` and removes the `revisit:` line. Start with why the item was paused, from its `**Blocked:**` note, Feedback, Why and What we know, and check whether that still holds. Add the answer to What we know, not as a section of its own, with how you checked it. Carry a Blocked note's reason into it, and any worktree folders the note names, since the note comes off when the step ends. Then answer any open questions as below. The item goes to `waiting-for-review` whether or not the reason still holds: never set a new `revisit:` date in this step.
 - Answer the open questions with the permissions you already have. Never deploy, and never change the project's files. Experiments go in the scratchpad. One that needs a copy of the repo uses a throwaway worktree there (`git worktree add --detach <scratchpad folder> main`), removed afterwards.
 - Write each answer under its question, with how you checked it. Mark a question only the person can answer as theirs.
 - Update What we know and What needs to change.
@@ -150,7 +151,7 @@ Read the item's `status:` line again. If the person paused it while the step ran
 
 ## Blockers
 
-A blocker sends the item to `paused` with a `**Blocked:**` note saying what stopped the step and what was tried (the backlog skill's Statuses). Besides the ones there, a build is blocked when:
+A blocker sends the item to `paused` with a `**Blocked:**` note saying what stopped the step and what was tried (the backlog skill's Statuses). When what it waits for has a known date, it also gets a `revisit:` date (the backlog skill's "Revisit dates"), except in a revisit's Investigate step, which never sets one. Besides the ones there, a build is blocked when:
 
 - a "Needs your yes" line has no recorded answer
 - the project's check before new code fails

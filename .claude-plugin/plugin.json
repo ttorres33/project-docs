@@ -1,6 +1,6 @@
 {
   "name": "project-docs",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Maintains project documentation: README.md (what/how to use), ARCHITECTURE.md (design/patterns), test.md (how the tests work and run), process-notes/ (per-entry work history), a backlog/ folder whose items carry a status saying whose turn they are, and A/B test docs, plus a plan reviewer, a code reviewer, and /work, which investigates, plans or builds one backlog item at a time, each build on its own branch",
   "author": {
     "name": "Teresa Torres",

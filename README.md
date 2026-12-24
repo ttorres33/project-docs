@@ -165,6 +165,7 @@ Keeps work to come back to later in a `backlog/` folder, one Markdown file per i
 
 - **Something comes up that should wait** (a gap in the code, a bug outside the task, a feature set aside to keep the scope down): Claude asks whether to add it, drafts the item, and writes it after you sign off.
 - **You ask for an item, or say to come back to something later:** Claude writes it without a draft, then shows you what it wrote, so you can ask for changes.
+- **Work that has to wait for a date** ("check the logs again in 30 days"): Claude writes the item at `paused` with a revisit date (see Revisit dates below), drafting it first when the item is Claude's own suggestion.
 - **Starting a new plan or project:** Claude checks the backlog for related items and asks whether to include them. An item you want included is folded into the one being planned.
 - **You move an item along** (approving it, sending it back with feedback, pausing it, releasing a claim): Claude sets the status, writes your feedback under Feedback with the date, and commits the item.
 - **Finishing an item:** an item built on its own branch is deleted when the branch is merged. Otherwise Claude deletes its file as part of the work, so when the backlog is committed, the deletion goes in the same commit as the fix. A partly finished item is rewritten to say what's left. Items are never marked done.
@@ -197,9 +198,10 @@ stack: billing-api
 **Open questions:** if any
 ```
 
-- `status:` says whose turn the item is (see the table below). A new item starts at `ready-to-investigate`, and an item with no `status:` line counts as that.
+- `status:` says whose turn the item is (see the table below). A new item starts at `ready-to-investigate`, except work that has to wait for a date, which starts at `paused` with a `revisit:` date. An item with no `status:` line counts as `ready-to-investigate`.
 - `requested-by:` names who asked. A project is named by its top-level folder in your projects folder: a request from `clients/acme-private` says `clients`. You're named by your first name (the first word of your git `user.name`), for an item you asked for. An item Claude suggests and you approve is requested by the project whose agent suggested it.
 - `stack:` is optional. It names the stack or the part of the repo the item belongs to, so `grep -rl '^stack: billing-api' backlog/` finds all of its items.
+- `revisit:` is optional, and only on a `paused` item: the date, `YYYY-MM-DD`, to look at it again (see Revisit dates below).
 - While a session works on an item, the item also has `claimed-by:` (the session's name, or `unnamed session` when it has none) and `session-id:`, so `/work` and other sessions leave it alone. If a session dies mid-step, tell Claude to release the claim. `claude --resume <session-id>` picks the dead session back up first, if you want it.
 - Sections are added as the item moves along: Plan, Branch, Results, Feedback, and Blocked when a step was stopped.
 - An item can be just an `**Investigate:**` line when nothing has been looked into yet.
@@ -217,10 +219,20 @@ stack: billing-api
 | `ready-to-build` | Claude | `/work` builds it on its own branch |
 | `building` | Claude, working on it | |
 | `waiting-for-sign-off` | You | say yes in a session, and Claude merges it into main, deletes the item and removes the branch; or send it back to `ready-to-build` with feedback |
-| `paused` | You | nothing picks it up until you set a status |
+| `paused` | You | nothing picks it up until you set a status, or, with a revisit date, until that date |
 
-- You move an item out of your statuses by telling a session or by editing the file.
-- Claude pauses an item on its own only when a step is blocked: a test that keeps failing, a change needed in another project first, a question only you can answer. The item gets a Blocked note saying what stopped the step and what was tried.
+- You move an item out of your statuses by telling a session or by editing the file. The one exception is a paused item whose revisit date has come, which `/work` picks up.
+- Claude pauses an item on its own in two cases:
+  - **A step is blocked:** a test that keeps failing, a change needed in another project first, a question only you can answer. The item gets a Blocked note saying what stopped the step and what was tried.
+  - **The work has to wait for a known date or length of time.** The item gets a revisit date.
+
+**Revisit dates.** A paused item can carry `revisit: YYYY-MM-DD`, the day to look at it again.
+
+- **Who sets it:** you, by telling a session ("pause this until March 2", "come back to it in 30 days") or by editing the file. Claude sets one when the wait is for a known date or length of time, such as a check that needs 30 days of logs, and says in the item why that date. Claude works dates out with the `date` command, never by hand.
+- **From that date on,** the date itself included, the item counts as `ready-to-investigate`. `/work` checks whether the reason it was paused still holds, writes what it found, and sends the item to you at `waiting-for-review`, even when the reason still holds. Claude never moves the date on its own; you can pause the item again with a new one.
+- **A paused item that still has a claim** isn't picked up until the claim comes off.
+- **The `revisit:` line comes off** when the item leaves `paused`.
+- **A `revisit:` that isn't a `YYYY-MM-DD` date** counts as no date. `/work` and backlog-scan show it as written, so you can fix it.
 
 **Project history on main.** The item, the plan and the process notes are committed on main, from the main folder. A build's code, and the docs that describe it, go on its branch. So before claiming an item or committing one on main, a regular session runs the same starting-point check as `/work` (below): `main` checked out in the main folder, `git fetch` working, main not behind its remote. If a check fails, Claude says so and waits for you.
 
@@ -240,14 +252,14 @@ When working through a plan or project, if something comes up that we should ret
 
 Works the backlog one step at a time: investigates, plans or builds one item, then stops for your review. It also starts when you ask Claude to work the backlog, and when you say yes to a build waiting for your sign-off.
 
-- **Which item:** the one you name, if it's Claude's turn. Otherwise the next one: items from your priority requesters first (see backlog-scan below), then `ready-to-build`, `ready-to-plan` and `ready-to-investigate`, then the oldest. Claimed items are skipped. When nothing is ready, it lists what's waiting for you.
+- **Which item:** the one you name, if it's Claude's turn; for a paused item whose revisit date is still ahead, it tells you the date. Otherwise the next one: items from your priority requesters first (see backlog-scan below), then `ready-to-build`, `ready-to-plan` and `ready-to-investigate`, then the oldest. Claimed items are skipped. An unclaimed paused item whose revisit date has come counts as `ready-to-investigate` (see Revisit dates). When nothing is ready, it lists what's waiting for you, and apart from those, the paused items waiting for a date.
 - **Session name:** when you type the item (`/project-docs:work <item>`, or `/work <item>`), the plugin's hook (see [Hook](#hook)) names the session after it, replacing any name the session had, so the item's `claimed-by:` shows it too. A file name or path is cut to the item's slug, without the date or `.md`; more than one word is used as typed. `/work` with no item keeps the session's name, because Claude picks the item after the hook has run.
-- **Investigate:** answers the item's open questions with the permissions Claude already has, without deploying or changing the project's files. The item goes to `waiting-for-review`.
+- **Investigate:** answers the item's open questions with the permissions Claude already has, without deploying or changing the project's files. For a paused item whose revisit date has come, it first checks whether the reason the item was paused still holds. The item goes to `waiting-for-review`.
 - **Plan:** writes a plan named after the item, with a Verification section (the checks that show the build is done) and, where your project's rules say something needs your answer, a "Needs your yes" section. Related backlog items go there too, each asking whether to fold it in, or, for one with its own plan or build, what the overlap means. Runs plan-review. The item goes to `waiting-for-plan-approval`. When you approve the plan in a session, Claude writes your answer beside each "Needs your yes" line; if you approve by editing the files yourself, write the answers in the plan.
 - **Build:** works on a branch named after the item (the file name without its date), in a git worktree at `.claude/worktrees/<branch>`, starting from your local `main`. It installs only what the committed lockfile says, runs the tests, runs code-review and each Verification check, commits on the branch through your project's commit process, and writes the results into the item. The item goes to `waiting-for-sign-off`. The code in your main folder isn't touched.
 - **Your yes:** Claude merges the branch into main with a merge commit, deletes the item, removes the branch and its worktree, and leaves pushing to your project's commit process. Then you deploy, if the project deploys. A merge conflict is resolved on the branch, retested and sent back to you.
 - **Starting point:** before claiming an item, `/work` checks that the main folder has `main` checked out, that `git fetch` works, and that main isn't behind its remote. It checks the repo that holds the backlog and, for a build, each repo the build changes, and it checks again before merging. If a check fails, it says so in the chat and stops without claiming or changing the item. It never pulls or switches branches: you sort it out and run `/work` again.
-- **Blocked:** the item goes to `paused` with a note saying why, for example when a "Needs your yes" line has no answer or a worktree check fails. When the note proposes a fix the worktree checks need, or a missing test doc, your yes has Claude make it on main and set the item back to `ready-to-build`. Other blockers are yours to resolve; then you set the status.
+- **Blocked:** the item goes to `paused` with a note saying why, for example when a "Needs your yes" line has no answer or a worktree check fails. When the note proposes a fix the worktree checks need, or a missing test doc, your yes has Claude make it on main and set the item back to `ready-to-build`. Other blockers are yours to resolve; then you set the status. When what a blocker waits for has a known date, the item also gets a revisit date, and `/work` looks at it again then.
 - **Questions only you can answer** go into the item, not the chat, so you answer them when you review it.
 - **Pushing** follows your project's commit process. `/work` never pushes on its own.
 
@@ -266,7 +278,7 @@ A project with no automated tests skips the checks. A project with tests needs a
 
 ### `/project-docs:backlog-scan [output-file]`
 
-Lists the backlog items of every project in your projects folder, nested repos included, grouped by whose turn each one is: waiting for you (blocked ones marked), in progress (with the session working on each), and ready for Claude to pick up. Within each group it lists items by project, priority requesters first, then oldest first. It reads only each item's status, requester, claim and blocked lines.
+Lists the backlog items of every project in your projects folder, nested repos included, grouped by whose turn each one is: waiting for you (blocked ones marked), in progress (with the session working on each), ready for Claude to pick up (including paused items whose revisit date has come), and waiting for a date (paused items whose revisit date is still ahead, each with its date). Within each group it lists items by project, priority requesters first, then oldest first. It reads only each item's status, requester, claim, revisit and blocked lines.
 
 - **The projects folder** is a plugin setting. You're asked for it when you install the plugin from `/plugin`, and you can set or change it any time with `/plugin configure project-docs`. If it isn't set, the scan asks which folder to use.
 - **Priority requesters** is a plugin setting too: a comma-separated list of `requested-by` values whose items come first, in order, for example `platform, sam`. `/work` picks their items first. Set it with `/plugin configure project-docs`.
@@ -335,6 +347,12 @@ The plugin runs one hook, on every prompt you send. It names the session when th
 - It needs `python3`, 3.9 or later, on your PATH. When the command doesn't exist, Claude Code records a non-blocking hook error on each prompt, and the prompt goes through unchanged (checked 2026-12-23; other setups, such as a Mac without Apple's command line tools, weren't checked).
 - It sees only the text you typed, so a `/work` command of your own, or from another plugin, also renames the session.
 - How it's tested: [test.md](test.md).
+
+## Upgrading from 0.10
+
+- A paused backlog item can now carry a `revisit:` date. From that date on, `/work` picks the item up, checks whether the reason it was paused still holds, and sends it to you for review. See Revisit dates under `/project-docs:backlog`.
+- backlog-scan has a fourth group, waiting for a date.
+- Existing paused items have no date, so they stay paused until you set a status, as before.
 
 ## Upgrading from 0.9
 
